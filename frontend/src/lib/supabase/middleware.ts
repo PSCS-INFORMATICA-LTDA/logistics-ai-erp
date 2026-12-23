@@ -5,6 +5,7 @@ import {
   resolveForbiddenRedirect,
   resolvePostLoginPath,
 } from "@/lib/access-server";
+import { evaluateAccess, isSensitivePath, watermarkToken } from "@/lib/anti-copy";
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
@@ -31,6 +32,73 @@ export async function updateSession(request: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
+
+  // Anti-cópia: leitura em massa/automação em rotas autenticadas sensíveis.
+  // Limites generosos; prefetch do menu não conta. Anomalia gera auditoria
+  // (log estruturado + tabela security_access_events quando a migration 086
+  // estiver aplicada — sem ela, degrada só para o log, sem quebrar a rota).
+  if (user && isSensitivePath(request.nextUrl.pathname)) {
+    const ip =
+      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      request.headers.get("x-real-ip") ||
+      "unknown";
+    const evaluation = evaluateAccess({
+      userId: user.id,
+      ip,
+      pathname: request.nextUrl.pathname,
+      userAgent: request.headers.get("user-agent"),
+      isPrefetch:
+        request.headers.get("next-router-prefetch") === "1" ||
+        request.headers.get("purpose") === "prefetch",
+    });
+
+    if (evaluation.reasons.length > 0) {
+      const companyId = request.cookies.get("pscs_one_mapped_company_id")?.value ?? null;
+      const event = {
+        type: "pscs.anti_copy",
+        user_id: user.id,
+        company_id: companyId,
+        watermark: watermarkToken(user.id, companyId),
+        path: request.nextUrl.pathname,
+        reasons: evaluation.reasons,
+        request_count: evaluation.requestCount,
+        distinct_paths: evaluation.distinctPaths,
+        automation: evaluation.automation,
+        user_agent: request.headers.get("user-agent"),
+      };
+      console.warn(JSON.stringify(event));
+      if (evaluation.action === "throttle" || evaluation.automation) {
+        try {
+          await supabase.from("security_access_events").insert({
+            user_id: user.id,
+            company_id: companyId,
+            event_type: evaluation.action === "throttle" ? "throttled" : "automation_ua",
+            path: request.nextUrl.pathname,
+            reasons: evaluation.reasons,
+            request_count: evaluation.requestCount,
+            distinct_paths: evaluation.distinctPaths,
+            watermark: event.watermark,
+            user_agent: event.user_agent,
+          });
+        } catch {
+          // Migration 086 ainda não aplicada neste ambiente: segue só com log.
+        }
+      }
+    }
+
+    if (evaluation.action === "throttle") {
+      return NextResponse.json(
+        {
+          error:
+            "Muitas leituras em pouco tempo. Aguarde um minuto e continue usando o sistema normalmente.",
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(evaluation.retryAfterSec) },
+        }
+      );
+    }
+  }
 
   const authEntry = resolveAuthEntryRedirect({
     requestUrl: request.url,
