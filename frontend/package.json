@@ -29,7 +29,8 @@
     "qa:core-ar:dev": "npx tsx scripts/core-ar-dev-live.mjs",
     "demo:freight:seed": "node scripts/freight-demo-dev.mjs seed",
     "demo:freight:verify": "node scripts/freight-demo-dev.mjs verify",
-    "test:dashboard-excel": "node scripts/test-dashboard-excel-export.mjs && npx tsx scripts/test-dashboard-excel-export.ts"
+    "test:dashboard-excel": "node scripts/test-dashboard-excel-export.mjs && npx tsx scripts/test-dashboard-excel-export.ts",
+    "test:anti-copy": "npx tsx --test scripts/test-anti-copy.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",

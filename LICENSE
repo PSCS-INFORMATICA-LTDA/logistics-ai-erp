@@ -1,0 +1,18 @@
+PROPRIETARY SOFTWARE — PSCS Informática LTDA
+
+Copyright (c) PSCS Informática LTDA. All rights reserved.
+
+This repository and the system it implements (Logistics / GRX Management)
+are proprietary and confidential. No license is granted to copy, reproduce,
+replicate, reconstruct, distribute, sublicense, or create derivative works
+from the source code, architecture, screens, data model, business rules, or
+documentation in this repository, except under a written agreement with
+PSCS Informática LTDA.
+
+Authorized access to a running instance (including with MFA) is a license to
+USE the system for the contracting company's operations only. It does not
+permit reading, scraping, describing, or replicating the system's structure
+in order to rebuild it, manually or with automated tools or AI agents.
+
+If you received this code without a written agreement with PSCS, stop using
+it and contact PSCS Informática LTDA.

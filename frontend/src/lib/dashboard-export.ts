@@ -12,6 +12,7 @@ import {
   type FtRow,
 } from "@/lib/dashboard-metrics";
 import { SERVICE_ORDER_TYPE_LABELS } from "@/types/database";
+import { PROPRIETARY_NOTICE, watermarkToken } from "@/lib/anti-copy";
 
 const PAGE_SIZE = 1000;
 
@@ -528,12 +529,21 @@ export function createSampleExportPayload(): DashboardExportPayload {
 }
 
 export async function buildDashboardWorkbook(
-  payload: DashboardExportPayload
+  payload: DashboardExportPayload,
+  watermark?: string
 ): Promise<Uint8Array> {
   const ExcelJS = (await import("exceljs")).default;
   const wb = new ExcelJS.Workbook();
   wb.creator = "GRX Management";
+  wb.lastModifiedBy = watermark ?? "GRX Management";
+  wb.description = `${PROPRIETARY_NOTICE} Origem: ${watermark ?? "amostra"}.`;
   wb.created = new Date();
+  // Aba oculta de origem: exportacao vazada identifica a sessao que gerou.
+  const origin = wb.addWorksheet("_pscs_origem");
+  origin.state = "veryHidden";
+  origin.addRow(["watermark", watermark ?? "amostra"]);
+  origin.addRow(["gerado_em", new Date().toISOString()]);
+  origin.addRow(["aviso", PROPRIETARY_NOTICE]);
 
   const totalRevenue =
     payload.frete.revenue +
@@ -753,7 +763,13 @@ export async function exportDashboardExcel(options: {
     return { error: error ?? "Falha ao montar export.", filename: null, rowCounts: null };
   }
 
-  const bytes = await buildDashboardWorkbook(payload);
+  const {
+    data: { user },
+  } = await options.supabase.auth.getUser();
+  const bytes = await buildDashboardWorkbook(
+    payload,
+    watermarkToken(user?.id, options.companyId)
+  );
   const filename = dashboardExportFilename(payload.from, payload.to);
   downloadExcelBytes(bytes, filename);
 

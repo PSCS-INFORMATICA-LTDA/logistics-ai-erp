@@ -20,6 +20,7 @@ export const metadata: Metadata = {
     title: "GRX Management",
     statusBarStyle: "default",
   },
+  robots: { index: false, follow: false, noarchive: true },
   formatDetection: {
     telephone: false,
   },
